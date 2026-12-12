@@ -30,7 +30,12 @@ START = "am start -W -n party.mafia.table/.MainActivity -a android.intent.action
 started = adb("shell", START).decode()
 time.sleep(8); shot("1-link"); tap("Join the table")
 time.sleep(20); shot("2-door"); tap(r"What they.ll call you|^name$|\bname\b"); adb("shell", "input", "text", "Robin"); adb("shell", "input", "keyevent", "61"); time.sleep(1)
-adb("shell", "input", "text", "robin@example.com"); adb("shell", "input", "keyevent", "111"); time.sleep(2); tap("Take a seat")
+
+for _ in range(4):
+    for part in ("robin", "@", "example", ".com"): adb("shell", "input", "text", part); time.sleep(2)
+    if any(n["text"] == "robin@example.com" for n in nodes()): break
+    for _ in range(40): adb("shell", "input", "keyevent", "67")
+adb("shell", "input", "keyevent", "111"); time.sleep(2); tap("Take a seat")
 time.sleep(25); shot("3-camera"); tap("^\\s*Done"); time.sleep(3); shot("4-lobby"); tap("Deal the cards")
 time.sleep(14); shot("5-role"); tap("Got it", 3) if "Got it" in words() else None
 for _ in range(20):
