@@ -20,12 +20,14 @@ def tap(pattern, tries=45, hint=False):
         time.sleep(2)
     fail(f"never saw {pattern}")
 def fail(why):
-    shot("failed"); log = adb("logcat", "-d", "-s", "MafiaWeb:*", "AndroidRuntime:E").decode(errors="ignore")[-1500:]
+    shot("failed"); log = adb("logcat", "-d", "-s", "MafiaWeb:*", "AndroidRuntime:E").decode(errors="ignore")[-1200:]
+    log += " // START: " + started + " // SYSTEM: " + "\n".join(l[19:260] for l in adb("logcat", "-d").decode(errors="ignore").splitlines() if re.search(r"party\.mafia", l) and re.search(r"ActivityManager|ActivityTaskManager|DEBUG|Zygote|chromium|lowmemory", l))[-1600:]
     print("::error::" + (why + " // SCREEN: " + words()[:1200] + " // LOG: " + log).replace("\n", "%0A")); sys.exit(1)
-adb("shell", "settings", "put", "global", "hide_error_dialogs", "1"); time.sleep(45)
+time.sleep(60)
 adb("install", "-r", "Mafia.apk"); adb("reverse", "tcp:7777", "tcp:7777")
 for p in ("CAMERA", "RECORD_AUDIO"): adb("shell", "pm", "grant", "party.mafia.table", f"android.permission.{p}")
-adb("shell", "am start -W -n party.mafia.table/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Join my Mafia table: http://localhost:7777/'")
+START = "am start -W -n party.mafia.table/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Join my Mafia table: http://localhost:7777/'"
+started = adb("shell", START).decode()
 time.sleep(8); shot("1-link"); tap("Join the table")
 time.sleep(20); shot("2-door"); tap(r"What they.ll call you|^name$|\bname\b"); adb("shell", "input", "text", "Robin"); adb("shell", "input", "keyevent", "61"); time.sleep(1)
 adb("shell", "input", "text", "robin@example.com"); adb("shell", "input", "keyevent", "111"); time.sleep(2); tap("Take a seat")
