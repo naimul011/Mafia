@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mafia: the table can see your face</title><meta name="theme-color" content="#090b16">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23d7263d' d='M2 21c4 3 24 3 28 0-2-2-5-2-6-3L22 8c-2-2-4 0-6 0s-4-2-6 0L8 18c-1 1-4 1-6 3z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/","mediapipe":"./vendor/mediapipe/vision_bundle.mjs"}}</script></head>
+<body data-screen="door" data-phase="lobby">
+<canvas id="city" aria-hidden="true"></canvas><div id="vignette" aria-hidden="true"></div>
+
+<main id="door">
+  <canvas id="lineup" width="1500" height="460" aria-hidden="true"></canvas>
+  <form id="join" autocomplete="on">
+    <h1>Mafia</h1><p class="lede">Webcams on. Lies on. The table can see your face.</p>
+    <label>Name<input id="name" name="name" autocomplete="nickname" maxlength="16" minlength="2" required placeholder="What they'll call you"></label>
+    <label>Email<input id="email" name="email" type="email" autocomplete="email" required placeholder="Only the host's PC stores this"></label>
+    <label>Table code<input id="code" name="code" maxlength="5" autocomplete="off" spellcheck="false" placeholder="Blank opens a new table"></label>
+    <label class="check"><input type="checkbox" id="usecam" checked><span>Play on camera. The host's PC analyses my face for my player profile and expression. When my face reacts, a still of my video can appear in the table chat. I can turn stills off and delete the profile any time.</span></label>
+    <button class="primary" id="go">Take a seat</button><p class="err" id="err" role="alert"></p>
+    <p id="app" hidden><button type="button" id="openapp">Open in the Mafia app</button> <a href="Mafia.apk" download>Get the Android app</a></p>
+  </form>
+</main>
+
+<header id="bar">
+  <button id="codebtn" class="ghost" title="Copy invite link"></button>
+  <div id="clock"><b id="phase"></b><span id="time" role="timer"></span><i id="fuse"><i></i></i></div>
+  <div class="tools"><button class="ghost" id="rolebtn" hidden></button><button class="ghost" id="voicebtn"></button><button class="ghost" id="soundbtn"></button><button class="ghost" id="camera">Camera</button></div>
+</header>
+
+<section id="table" aria-label="Players"></section>
+<div id="stand" aria-hidden="true"></div>
+
+<aside id="setup"><h2>Set the table</h2>
+  <p class="share">Invite with code <button id="bigcode" title="Copy invite link"></button></p>
+  <div id="hostopts">
+    <label class="row">Seats <output id="seatsv"></output><input type="range" id="seats" min="3" max="20"></label>
+    <label class="row tog"><span>Fill empty seats with AI players</span><input type="checkbox" id="fill"></label>
+    <label class="row">Pace<select id="pace"><option value="0.6">Fast</option><option value="1">Normal</option><option value="1.6">Relaxed</option></select></label>
+    <label class="row">Camera triggers<select id="watch"><option value="0">Off</option><option value="1">Rare</option><option value="2">Normal</option><option value="3">Often</option></select></label>
+    <label class="row tog"><span>Neural Juror at the table</span><input type="checkbox" id="juroropt"></label>
+  </div>
+  <p id="deck"></p><button class="primary" id="start">Deal the cards</button><p id="waiting">Waiting for the host to deal.</p></aside>
+
+<aside id="talk" data-tab="table"><div id="tabs" role="tablist"><button role="tab" data-tab="table" aria-selected="true">Table</button><button role="tab" data-tab="juror" aria-selected="false">The Juror <b id="jleft"></b></button></div>
+  <ol id="log" aria-live="polite"></ol>
+  <section id="juror" aria-label="The Neural Juror"><div class="jhead"><canvas id="jeye" width="160" height="160" aria-hidden="true"></canvas><div><h3>The Juror</h3><p>It holds one vote at every trial. Anything you type here stays between you two.</p></div></div>
+    <ul id="jweak" aria-label="Known weaknesses"></ul><ol id="jboard" aria-label="Doubt scores"></ol><ol id="jthread" aria-live="polite"></ol></section>
+  <form id="say"><input id="msg" maxlength="240" placeholder="Say something" aria-label="Message" autocomplete="off"><button type="button" id="ptt" title="Hold to talk, or hold Space">Hold to talk</button></form></aside>
+
+<footer id="act"><p id="hint"></p><div id="btns"></div></footer>
+<div id="title" aria-live="assertive"><span></span></div>
+
+<section id="dossier" hidden aria-label="Face report"><button class="x" id="dx" aria-label="Close report">Close</button><h3>Face report</h3>
+  <div class="pics"><img id="dphoto" alt=""><canvas id="dscan" width="400" height="300"></canvas></div>
+  <h4 id="dname"></h4><p id="dread"></p><div id="dau"></div><div class="gauge"><span>Tension</span><i><i id="dten"></i></i></div></section>
+
+<dialog id="rolecard"><div class="flip"><div class="back"></div><div class="front"><div id="remblem"></div><h2 id="rname"></h2><p id="rtext"></p><p id="rmates"></p></div></div><button class="primary" id="rok">Got it</button></dialog>
+
+<dialog id="campanel"><h2>Camera and view</h2><canvas id="mirror" width="640" height="480"></canvas>
+  <div class="seg" id="masks"><span>Face</span><button data-m="clear">Clear</button><button data-m="trace">Outline</button><button data-m="holo">Hologram</button><button data-m="porcelain">Porcelain</button><button data-m="gold">Gold</button></div>
+  <div class="seg" id="bgs"><span>Background</span><button data-m="off">My room</button><button data-m="blur">Blur</button><button data-m="dark">Dark</button><button data-m="office">Office</button><button data-m="city">City</button></div>
+  <div class="seg" id="huds"><span>Tiles show</span><button data-m="name">Names</button><button data-m="simple">Mood</button><button data-m="full">Everything</button></div>
+  <label class="check"><input type="checkbox" id="hat"><span>Wear the fedora</span></label>
+  <label class="check"><input type="checkbox" id="sharephoto"><span>Post a still in the chat when my face reacts</span></label>
+  <p class="note">Porcelain and Gold hide your real face from other players. Stills match what the table already sees, with your background and mask applied. Heat measures visible tension against your own calm baseline. It is a game mechanic and cannot detect lies.</p>
+  <p id="facestat"></p><div class="rowbtns"><button id="camtoggle"></button><button id="forget" class="danger">Delete my face profile</button><button class="primary" id="camok">Done</button></div></dialog>
+
+<section id="over" hidden><h2 id="owin"></h2><p id="osub"></p><canvas id="card" width="1080" height="1350"></canvas>
+  <div class="rowbtns"><button class="primary" id="again">Play again</button><button id="save">Save result card</button><button id="hideover">See the table</button></div></section>
+<div id="fx" aria-hidden="true"></div><div id="toast" role="status"></div>
+<script>addEventListener('error',e=>{if(/WebGL/i.test(e.message||''))document.getElementById('err').textContent='This browser has 3D graphics (WebGL) turned off. Enable hardware acceleration and reload.'})</script>
+<script type="module" src="js/main.js"></script></body></html>

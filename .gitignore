@@ -1,0 +1,16 @@
+.env
+.venv/
+models/
+data/
+dist/
+node_modules/
+tools/cloudflared*
+__pycache__/
+android/build/
+android/.sdk/
+*.apk
+*.jks
+*.keystore
+*.db
+*.log
+.env.*
