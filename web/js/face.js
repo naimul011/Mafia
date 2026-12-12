@@ -39,7 +39,8 @@ export class Face {
     const files = this.files ??= await FilesetResolver.forVisionTasks('vendor/mediapipe/wasm');
     const make = d => FaceLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: 'vendor/mediapipe/face_landmarker.task', delegate: d },
       runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true });
-    this.lm = await make('GPU').catch(() => make('CPU'));
+    this.gpu = true; this.lm = await make('GPU').catch(() => { this.gpu = false; return make('CPU'); });
+    this.toCpu = async () => { this.gpu = false; const old = this.lm, cpu = await make('CPU').catch(() => null); if (cpu && this.on) { this.lm = cpu; old?.close(); } else cpu?.close(); }; this.t1 = performance.now(); this.ever = false;
     if (this.bg !== 'off') await this.loadSeg();
     this.on = true; this.loop();
     return this.canvas.captureStream(24).getVideoTracks()[0];
@@ -94,7 +95,8 @@ export class Face {
     const c = this.ctx, s = Math.max(W / v.videoWidth, H / v.videoHeight), dw = v.videoWidth * s, dh = v.videoHeight * s, ox = (W - dw) / 2, oy = (H - dh) / 2;
     this.map = { dw, dh, ox, oy }; this.backdrop(v, now, ox, oy, dw, dh);
     let r; try { r = this.lm.detectForVideo(v, now); } catch { return; }
-    const L = r.faceLandmarks[0]; this.found = !!L;
+    const L = r.faceLandmarks[0]; this.found = !!L; if (L) this.ever = true;
+    else if (this.gpu && !this.ever && now - this.t1 > 5000) this.toCpu();      // some phone GPUs run the model but never find a face
     const full = this.style === 'porcelain' || this.style === 'gold';
     // With an opaque mask and no face found, never leak the bare face into the video.
     if (!L && full) { c.fillStyle = '#0c0d12'; c.fillRect(0, 0, W, H); return; }

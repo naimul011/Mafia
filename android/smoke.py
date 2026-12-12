@@ -20,7 +20,7 @@ def tap(pattern, tries=45, hint=False):
         time.sleep(2)
     fail(f"never saw {pattern}")
 def fail(why):
-    shot("failed"); log = adb("logcat", "-d", "-s", "MafiaWeb:*", "AndroidRuntime:E").decode(errors="ignore")[-1200:]
+    shot("failed"); log = adb("logcat", "-d", "-s", "MafiaWeb:E", "AndroidRuntime:E").decode(errors="ignore")[-900:]
     log += " // START: " + started + " // SYSTEM: " + "\n".join(l[19:260] for l in adb("logcat", "-d").decode(errors="ignore").splitlines() if re.search(r"party\.mafia", l) and re.search(r"ActivityManager|ActivityTaskManager|DEBUG|Zygote|chromium|lowmemory", l))[-1600:]
     print("::error::" + (why + " // SCREEN: " + words()[:1200] + " // LOG: " + log).replace("\n", "%0A")); sys.exit(1)
 adb("shell", "pm", "disable-user", "--user", "0", "com.google.android.apps.nexuslauncher"); time.sleep(60)
@@ -36,7 +36,11 @@ for _ in range(4):
     if any(n["text"] == "robin@example.com" for n in nodes()): break
     for _ in range(40): adb("shell", "input", "keyevent", "67")
 adb("shell", "input", "keyevent", "111"); time.sleep(2); tap("Take a seat")
-time.sleep(25); shot("3-camera"); tap("^\\s*Done"); time.sleep(3); shot("4-lobby"); tap("Deal the cards")
+time.sleep(25); shot("3-camera"); 
+for _ in range(6):
+    tap("^\\s*Done"); time.sleep(8)
+    if "Deal the cards" in words(): break
+shot("4-lobby"); tap("Deal the cards")
 time.sleep(14); shot("5-role"); tap("Got it", 3) if "Got it" in words() else None
 for _ in range(20):
     time.sleep(4); w = words()
