@@ -7,9 +7,13 @@ def nodes():
     raw = adb("exec-out", "uiautomator", "dump", "/dev/tty").decode(errors="ignore"); i, j = raw.find("<hierarchy"), raw.rfind("</hierarchy>")
     return [n.attrib for n in ET.fromstring(raw[i:j+12]).iter("node")] if i >= 0 and j > 0 else []
 def words(): return " | ".join(t for n in nodes() for t in [n["text"] or n["content-desc"]] if t)
-def tap(pattern, tries=30, hint=False):
+def tap(pattern, tries=45, hint=False):
     for _ in range(tries):
-        for n in nodes():
+        ns = nodes()
+        for n in ns:      # the slow emulator's own "isn't responding" box
+            if n["text"] == "Wait" and n["package"] != "party.mafia.table":
+                a, b, c, d = map(int, re.findall(r"\d+", n["bounds"])); adb("shell", "input", "tap", str((a+c)//2), str((b+d)//2)); time.sleep(3)
+        for n in ns:
             if re.search(pattern, " ".join([n["text"], n["content-desc"], n.get("hint", ""), n["resource-id"]]), re.I) and n["package"] == "party.mafia.table":
                 a, b, c, d = map(int, re.findall(r"\d+", n["bounds"]))
                 if c > a and d > b: adb("shell", "input", "tap", str((a+c)//2), str((b+d)//2)); return True
@@ -18,14 +22,15 @@ def tap(pattern, tries=30, hint=False):
 def fail(why):
     shot("failed"); log = adb("logcat", "-d", "-s", "MafiaWeb:*", "AndroidRuntime:E").decode(errors="ignore")[-1500:]
     print("::error::" + (why + " // SCREEN: " + words()[:1200] + " // LOG: " + log).replace("\n", "%0A")); sys.exit(1)
+adb("shell", "settings", "put", "global", "hide_error_dialogs", "1"); time.sleep(45)
 adb("install", "-r", "Mafia.apk"); adb("reverse", "tcp:7777", "tcp:7777")
 for p in ("CAMERA", "RECORD_AUDIO"): adb("shell", "pm", "grant", "party.mafia.table", f"android.permission.{p}")
-adb("shell", "am start -W -n party.mafia.table/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Join-my-table:http://localhost:7777/'")
+adb("shell", "am start -W -n party.mafia.table/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Join my Mafia table: http://localhost:7777/'")
 time.sleep(8); shot("1-link"); tap("Join the table")
 time.sleep(20); shot("2-door"); tap(r"What they.ll call you|^name$|\bname\b"); adb("shell", "input", "text", "Robin"); adb("shell", "input", "keyevent", "61"); time.sleep(1)
 adb("shell", "input", "text", "robin@example.com"); adb("shell", "input", "keyevent", "111"); time.sleep(2); tap("Take a seat")
 time.sleep(25); shot("3-camera"); tap("^\\s*Done"); time.sleep(3); shot("4-lobby"); tap("Deal the cards")
-time.sleep(14); shot("5-role"); tap("Got it", 5) if "Got it" in words() else None
+time.sleep(14); shot("5-role"); tap("Got it", 3) if "Got it" in words() else None
 for _ in range(20):
     time.sleep(4); w = words()
     if re.search("Discussion|found dead|warning shot|doctor got there|Night 1", w): break
