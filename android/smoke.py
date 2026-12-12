@@ -11,7 +11,7 @@ def tap(pattern, tries=45, hint=False):
     for _ in range(tries):
         ns = nodes()
         for n in ns:      # the slow emulator's own "isn't responding" box
-            if n["text"] == "Wait" and n["package"] != "party.mafia.table":
+            if n["text"] == "Close app" and n["package"] != "party.mafia.table":
                 a, b, c, d = map(int, re.findall(r"\d+", n["bounds"])); adb("shell", "input", "tap", str((a+c)//2), str((b+d)//2)); time.sleep(3)
         for n in ns:
             if re.search(pattern, " ".join([n["text"], n["content-desc"], n.get("hint", ""), n["resource-id"]]), re.I) and n["package"] == "party.mafia.table":
@@ -23,7 +23,7 @@ def fail(why):
     shot("failed"); log = adb("logcat", "-d", "-s", "MafiaWeb:*", "AndroidRuntime:E").decode(errors="ignore")[-1200:]
     log += " // START: " + started + " // SYSTEM: " + "\n".join(l[19:260] for l in adb("logcat", "-d").decode(errors="ignore").splitlines() if re.search(r"party\.mafia", l) and re.search(r"ActivityManager|ActivityTaskManager|DEBUG|Zygote|chromium|lowmemory", l))[-1600:]
     print("::error::" + (why + " // SCREEN: " + words()[:1200] + " // LOG: " + log).replace("\n", "%0A")); sys.exit(1)
-time.sleep(60)
+adb("shell", "pm", "disable-user", "--user", "0", "com.google.android.apps.nexuslauncher"); time.sleep(60)
 adb("install", "-r", "Mafia.apk"); adb("reverse", "tcp:7777", "tcp:7777")
 for p in ("CAMERA", "RECORD_AUDIO"): adb("shell", "pm", "grant", "party.mafia.table", f"android.permission.{p}")
 START = "am start -W -n party.mafia.table/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Join my Mafia table: http://localhost:7777/'"
