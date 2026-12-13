@@ -36,6 +36,7 @@ class Juror:
         self.doubt = {p: 35. for p in self.room.players}; self.sway = {p: 0. for p in self.room.players}
         self.why: dict[str, str] = {}; self.board: list[dict] = []; self.threads: dict[str, list] = {}
         self.sent: dict[str, int] = {}; self.vote = ""; self.busy: set = set(); self.last_reply = 0.
+        self.trend: dict[str, list] = {}; self.heard: list[str] = []; self.asked = ""      # heard: the defence of whoever is on trial
 
     # ---------- what clients may see ----------
     def view(self):
@@ -52,13 +53,16 @@ class Juror:
         """Scores only move in public at fixed moments, so a whisper cannot be traced by watching the board."""
         self.board = sorted(({"id": p.id, "d": self.score(p.id), "w": self.why.get(p.id, "")} for p in self.room.living()),
                             key=lambda b: -b["d"])
+        for b in self.board:
+            t = self.trend.setdefault(b["id"], [])
+            if not t or t[-1] != [self.room.day, b["d"]]: t.append([self.room.day, b["d"]]); del t[:-12]
 
     def new_day(self):
         self.sent = {}; self.vote = ""
         for k in self.sway: self.sway[k] *= .6
 
     async def speak(self, text, mood="neutral"):
-        self.room.chat.append({"n": NAME, "x": text})
+        self.room.chat.append({"n": NAME, "x": text, "i": JID, "at": time.time()})
         await self.room.cast({"t": "chat", "from": JID, "text": text, "kind": "juror", "mood": mood, "voice": False})
 
     # ---------- private ----------
@@ -143,26 +147,55 @@ class Juror:
         """Speaks twice per discussion at most: an early read and a late one."""
         self.room.spawn(self.bots(day))
         await asyncio.sleep(min(14, self.room.total*.2)); await self.assess(day)
-        wait = self.room.ends - time.time() - max(12, self.room.total*.22)
-        if wait > 8: await asyncio.sleep(wait); await self.assess(day)
+        wait, seen = self.room.ends - time.time() - max(12, self.room.total*.22), sum(p.lines for p in self.room.players.values())
+        if wait > 8:
+            await asyncio.sleep(wait)
+            if sum(p.lines for p in self.room.players.values()) - seen >= 4: await self.assess(day)      # nothing new said, nothing to think about
 
     async def answer(self, who, text):
         """Someone said its name at the table."""
         room = self.room
-        if time.time() - self.last_reply < 12: return
+        if time.time() - self.last_reply < 5:
+            await room.send(who, {"t": "note", "text": "The Juror is still thinking. Ask again in a moment."}); return
         self.last_reply = time.time(); phase = room.phase
-        say = await room.brain.juror_answer(who.name, text, [self.evidence(p) for p in room.living()][:12],
+        say = await room.brain.juror_answer(who.name, text, [self.evidence(p) for p in room.living() if not self.named(p, text)][:10] + [room.case_text(p) + f"; your doubt {self.score(p.id)} of 100" for p in room.living() if self.named(p, text)][:2],
                                             [f"{c['n']}: {c['x']}" for c in room.chat[-6:]])
         if not say or LEAKY.search(say): say = f"What reaches me stays with me, {who.name}. Watch the board."
         if room.phase == phase: await self.speak(say)
+
+    @staticmethod
+    def named(p, text): return any(re.search(rf"\b{re.escape(w)}\b", text, re.I) for w in {p.name, p.name.split()[-1]} if len(w) > 2)
+
+    async def question(self, acc, day) -> str:
+        """Opens a trial with one pointed question, built from the accused's own file. Costs no model call."""
+        room = self.room; n = acc.name; name = lambda i: room.players[i].name if i in room.players else "someone"; pool = []
+        for j in acc.jumps[-2:]: pool += [f"{n}, on day {j['d']} you tensed up when {j['x']}. What scared you?"]*2
+        for v in acc.votes[-5:]:
+            q = room.players.get(v["to"])
+            if not q: pool.append(f"{n}, on day {v['d']} you refused to name anyone. Who were you protecting?")
+            elif v["k"] == "judge" and q.revealed and (v["v"] == "guilty") != (q.role == "mafia"): pool += [f"{n}, you voted {v['v']} on {q.name}. They were {'mafia' if q.role == 'mafia' else 'innocent'}. Explain that."]*3
+            elif v["k"] == "vote" and q is not acc: pool.append(f"{n}, you wanted {q.name} on this stand. What did you see that the rest of us missed?")
+        if acc.aims: i, k = acc.aims.most_common(1)[0]; pool.append(f"{n}, you have gone after {name(i)} {k} {'time' if k == 1 else 'times'}. Why them?")
+        total = sum(p.lines for p in room.players.values())
+        if total > 6 and acc.lines*len(room.players) < total*.5: pool.append(f"{n}, you have barely spoken. What are you hoping we don't notice?")
+        pool = [x for x in pool if x != self.asked] or [f"{n}, who should be standing there instead of you, and why?"]
+        self.asked = q = random.choice(pool)
+        if room.phase == "defense" and room.day == day: await self.speak(q); return q
+        return ""
 
     def decide(self, acc):
         if not self.vote: self.vote = "guilty" if self.score(acc.id) >= 50 else "innocent"
         return self.vote
 
     async def judge(self, acc, day):
-        await asyncio.sleep(min(6, self.room.total*.4))
+        t0 = time.time(); s0 = self.score(acc.id)
+        d = await self.room.brain.juror_verdict(acc.name, self.room.case_text(acc), s0, self.heard[-4:])
+        await asyncio.sleep(max(0, min(6, self.room.total*.4) - (time.time()-t0)))
         if self.room.phase != "judge" or self.room.day != day: return
+        if d: self.doubt[acc.id] = clamp(self.doubt.get(acc.id, 35) + {"convinced me": -16, "no change": 0, "dug deeper": 14}[d["defence"]], 0, 100); self.publish()
         v = self.decide(acc); s = self.score(acc.id)
         await self.room.cast({"t": "jurorvote", "vote": v})
-        await self.speak(f"{acc.name} sits at {s} out of 100 for me. I vote {v}.")
+        say = (d or {}).get("say", "")
+        if not say or LEAKY.search(say): say = f"{acc.name} sits at {s} out of 100 for me."
+        await self.room.cast({"t": "board", "board": self.board})
+        await self.speak(f"{say} I vote {v}.")

@@ -7,7 +7,7 @@ PORT = sys.argv[1] if len(sys.argv) > 1 else "7777"
 async def human(i, code, box, seats, fill, n):
     async with websockets.connect(f"ws://127.0.0.1:{PORT}/ws", max_size=None) as ws:
         tx = lambda d: ws.send(json.dumps(d))
-        await tx({"name": f"Human{i}", "email": f"h{i}@example.com", "code": code}); me = None; seen = None
+        await tx({"name": f"Human{i}", "lang": "en", "code": code}); me = None; seen = None
         while True:
             m = json.loads(await asyncio.wait_for(ws.recv(), 120))
             if m["t"] == "error": raise RuntimeError(m["text"])

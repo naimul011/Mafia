@@ -27,6 +27,7 @@ export class Net extends EventTarget {
   forget() { this.seated = false; delete sessionStorage.seat; }
   get up() { return this.ws?.readyState === 1; }
   send(d) { if (this.up) this.ws.send(JSON.stringify(d)); }
+  voice(u) { if (this.up && this.ws.bufferedAmount < 120000) this.ws.send(u); }
   picture(buf) { if (!this.up || this.ws.bufferedAmount > 60000) return; const u = new Uint8Array(buf.byteLength + 1); u[0] = 4; u.set(new Uint8Array(buf), 1); this.ws.send(u); }
   async binary(kind, meta, blob) {
     if (!this.up || this.ws.bufferedAmount > 400000) return;      // slow link: skip, never pile up

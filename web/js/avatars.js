@@ -120,7 +120,7 @@ export class Avatars {
     if (scan && this.scan) { scan.clearRect(0, 0, scan.canvas.width, scan.canvas.height); this.blit(n - 1, scan); }
   }
   /** Still portraits for the result card. */
-  portraits(ps) { this.grid(ps.length); ps.forEach((p, i) => { const h = this.get(p.id, p.name, p.color); h.animate(1, 3, { mood: p.alive ? 'happy' : 'sad', heat: 0 }); this.face(i, h, false); }); return ps.map((_, i) => { const c = document.createElement('canvas'); c.width = W; c.height = H; this.blit(i, c.getContext('2d')); return c; }); }
+  portraits(ps) { this.grid(ps.length); ps.forEach((p, i) => { const h = this.get(p.id, p.look || p.name, p.color); h.animate(1, 3, { mood: p.alive ? 'happy' : 'sad', heat: 0 }); this.face(i, h, false); }); return ps.map((_, i) => { const c = document.createElement('canvas'); c.width = W; c.height = H; this.blit(i, c.getContext('2d')); return c; }); }
   /** Turntable of a captured face mesh for the dossier. */
   setScan(mesh, faces, color) {
     if (this.scan) { this.msc.remove(this.scan); this.scan.traverse(o => o.geometry?.dispose()); this.scan = null; } if (!mesh?.v || !faces?.length) return;

@@ -4,9 +4,9 @@
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 PORT="${PORT:-7777}"; export MAFIA_MODEL="${MAFIA_MODEL:-gemma4:26b}"; pids=()
-cleanup() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done; }
+cleanup() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done; rm -f data/public.url; }
 trap cleanup EXIT INT TERM
-mkdir -p data
+mkdir -p data; rm -f data/public.url      # the invite button reads the public link from here
 if curl -sf "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then echo "Port $PORT is already in use. Stop that server or run PORT=7788 ./play"; exit 1; fi
 if command -v ollama >/dev/null; then
   if ! curl -sf http://127.0.0.1:11434/api/version >/dev/null; then ollama serve >data/ollama.log 2>&1 & pids+=($!); for _ in $(seq 20); do curl -sf http://127.0.0.1:11434/api/version >/dev/null && break; sleep .5; done; fi
@@ -22,7 +22,7 @@ if [[ "${1:-}" == --share ]]; then
   [[ -x "$CF" ]] || { echo "Getting cloudflared (one time)"; curl -fL# -o tools/cloudflared.part https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64; chmod +x tools/cloudflared.part; mv tools/cloudflared.part tools/cloudflared; }
   "$CF" tunnel --no-autoupdate --url "http://127.0.0.1:$PORT" >data/tunnel.log 2>&1 & pids+=($!)
   for _ in $(seq 40); do L=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' data/tunnel.log | head -1 || true); [[ -n "$L" ]] && break; sleep 1; done
-  if [[ -n "${L:-}" ]]; then URL="$L"; echo; echo "  Send this to your friends:  $L"; echo "  It works until you close this window."; else echo "Could not open a public link. See data/tunnel.log"; fi
+  if [[ -n "${L:-}" ]]; then URL="$L"; echo "$L" >data/public.url; echo; echo "  Send this to your friends:  $L"; echo "  It works until you close this window."; else echo "Could not open a public link. See data/tunnel.log"; fi
 fi
 echo; echo "  Mafia is running at $URL    (Ctrl+C to stop)"
 [[ -n "${NO_OPEN:-}" ]] || xdg-open "$URL" >/dev/null 2>&1 || true

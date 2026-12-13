@@ -1,12 +1,16 @@
-// Full-mesh WebRTC. The lower player id always makes the offer, so there is never glare.
+// Full-mesh WebRTC: video and voice go straight between players, never through the host.
+// The lower player id always makes the offer, so there is never glare.
 export class Mesh {
-  constructor(net, onStream) { this.net = net; this.onStream = onStream; this.pcs = new Map(); this.ice = []; this.video = null; this.audio = null; }
+  constructor(net, onStream) { this.net = net; this.onStream = onStream; this.pcs = new Map(); this.ice = []; this.video = null; this.audio = null; this.hears = () => true; }
   setLocal(video, audio) {
     if (video) this.video = video; if (audio) this.audio = audio;
     for (const c of this.pcs.values()) this.attach(c);
   }
   tune(n) { this.n = n; for (const c of this.pcs.values()) this.limit(c); }
-  attach(c) { c.v?.sender.replaceTrack(this.video).catch(() => {}); c.a?.sender.replaceTrack(this.audio).catch(() => {}); this.limit(c); }
+  attach(c) { c.v?.sender.replaceTrack(this.video).catch(() => {}); this.voice(c); this.limit(c); }
+  // Each player only gets my voice while the rules let them hear me: mafia at night, the accused on trial, nobody once I am out.
+  voice(c) { if (!c.a) return; const t = this.hears(c.id) ? this.audio : null; if (c.a.sender.track !== t) c.a.sender.replaceTrack(t).catch(() => {}); }
+  gate() { for (const c of this.pcs.values()) this.voice(c); }
   limit(c) {
     const n = this.n || 4, s = c.v?.sender; if (!s) return;
     const p = s.getParameters(); if (!p.encodings?.length) return;
@@ -23,10 +27,11 @@ export class Mesh {
   // Peers with no working direct path after a fair try. The caller asks the host to relay those.
   blocked(ids) { const now = Date.now(); this.born ??= new Map(); for (const id of this.born.keys()) if (!ids.includes(id)) this.born.delete(id);
     return ids.filter(id => { const ok = this.pcs.get(id)?.pc.connectionState === 'connected'; if (ok) { this.born.set(id, now); return false; } if (!this.born.has(id)) this.born.set(id, now); return now - this.born.get(id) > 7000; }); }
+  direct(id) { return this.pcs.get(id)?.pc.connectionState === 'connected'; }
   drop(id) { this.pcs.get(id)?.pc.close(); this.pcs.delete(id); this.onStream(id, null); }
   make(id) {
     this.pcs.get(id)?.pc.close();
-    const pc = new RTCPeerConnection({ iceServers: this.ice }), c = { pc, queue: [] };
+    const pc = new RTCPeerConnection({ iceServers: this.ice }), c = { pc, queue: [], id };
     this.pcs.set(id, c);
     const stream = new MediaStream();
     pc.ontrack = e => { stream.addTrack(e.track); this.onStream(id, stream); };

@@ -13,6 +13,8 @@ export const FACES = { f: null, async load() {
 const W = 640, H = 480, SW = 256, SH = 256;
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
+export const VIDEO = { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 }, facingMode: 'user' };
+
 export class Face {
   constructor() {
     this.canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
@@ -26,12 +28,9 @@ export class Face {
     this.heat = 0; this.color = new THREE.Color(EMO.neutral); this.target = new THREE.Color(EMO.neutral);
     this.blinks = []; this.gaze = []; this.motion = []; this.found = false; this.visible = true;
   }
-  async start() {
-    this.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
-      .catch(e => { if (e.name === 'NotAllowedError') throw e; return navigator.mediaDevices.getUserMedia({ video: true }); });
-    this.mic = this.stream.getAudioTracks()[0] || null; if (this.mic) this.mic.enabled = false;
-    this.video = Object.assign(document.createElement('video'), { muted: true, playsInline: true, srcObject: new MediaStream(this.stream.getVideoTracks()) });
+  async start(track) {
+    this.stream = new MediaStream([track || (await navigator.mediaDevices.getUserMedia({ video: VIDEO })).getVideoTracks()[0]]);
+    this.video = Object.assign(document.createElement('video'), { muted: true, playsInline: true, srcObject: this.stream });
     await this.video.play();
     if (!this.gl) { this.build(); }
     const { FaceLandmarker, FilesetResolver } = await import('mediapipe');
@@ -94,6 +93,7 @@ export class Face {
     this.lastT = v.currentTime;
     const c = this.ctx, s = Math.max(W / v.videoWidth, H / v.videoHeight), dw = v.videoWidth * s, dh = v.videoHeight * s, ox = (W - dw) / 2, oy = (H - dh) / 2;
     this.map = { dw, dh, ox, oy }; this.backdrop(v, now, ox, oy, dw, dh);
+    if (this.plain && this.style === 'clear' && !this.hat) { c.drawImage(this.base, 0, 0); return; }      // AI is off at this table: no face model at all
     let r; try { r = this.lm.detectForVideo(v, now); } catch { return; }
     const L = r.faceLandmarks[0]; this.found = !!L; if (L) this.ever = true;
     else if (this.gpu && !this.ever && now - this.t1 > 5000) this.toCpu();      // some phone GPUs run the model but never find a face
@@ -187,8 +187,10 @@ export class Face {
     k.fillStyle = '#000'; k.fillRect(0, 0, 384, 384); k.drawImage(this.base, cx - s / 2, cy - s * .55, s, s, 0, 0, 384, 384);
     m.pub.getContext('2d').drawImage(this.canvas, 0, 0, 400, 300); m.seq = ++this.seq; m.mesh = this.L; this.ring.push(m); return m;
   }
+  // The host only needs a closer look when the face moves. A calm face is sent far less often.
+  calm() { const n = Object.values(this.bs || {}), o = this.sentBs; const d = o ? n.reduce((s, v, i) => s + Math.abs(v - o[i]), 0) : 9; this.sentBs_ = n; return d < .16; }
   async frame() {      // small crop for the always-on models; goes only to the host
-    const m = this.keep(); if (!m) return null; this.crop.getContext('2d').drawImage(m.face, 0, 0, 256, 256);
+    const m = this.keep(); if (!m) return null; this.sentBs = this.sentBs_; this.crop.getContext('2d').drawImage(m.face, 0, 0, 256, 256);
     return [m.seq, await new Promise(r => this.crop.toBlob(r, 'image/jpeg', .8))];
   }
   async moment(seq) {      // a trigger asked for this one

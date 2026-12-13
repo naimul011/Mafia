@@ -2,56 +2,103 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mafia: the table can see your face</title><meta name="theme-color" content="#090b16">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23d7263d' d='M2 21c4 3 24 3 28 0-2-2-5-2-6-3L22 8c-2-2-4 0-6 0s-4-2-6 0L8 18c-1 1-4 1-6 3z'/%3E%3C/svg%3E">
+<!--og-->
+<meta name="description" content="A video-call party game of lies with friends and AI players.">
 <link rel="stylesheet" href="css/app.css">
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/","mediapipe":"./vendor/mediapipe/vision_bundle.mjs"}}</script></head>
 <body data-screen="door" data-phase="lobby">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol>
+<symbol id="i-micoff" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M4 3l16 18"/></symbol>
+<symbol id="i-cam" viewBox="0 0 24 24"><rect x="3" y="6.5" width="12.5" height="11" rx="2.5"/><path d="m15.5 11 5.5-3.5v9L15.5 13"/></symbol>
+<symbol id="i-camoff" viewBox="0 0 24 24"><rect x="3" y="6.5" width="12.5" height="11" rx="2.5"/><path d="m15.5 11 5.5-3.5v9L15.5 13M4 3l16 18"/></symbol>
+<symbol id="i-spk" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></symbol>
+<symbol id="i-spkoff" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/></symbol>
+<symbol id="i-look" viewBox="0 0 24 24"><path d="M3 12h18M6 12c.5-4 1.6-7 3-7 1 0 2 .8 3 .8S14 5 15 5c1.400 0 2.500 3 3 7M6.500 15.500a2.500 2.500 0 1 0 5 0M12.500 15.500a2.500 2.500 0 1 0 5 0M11.500 15.500h1"/></symbol>
+<symbol id="i-react" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M8.300 14c1.700 2.900 5.700 2.900 7.400 0M9 9.500v.6M15 9.500v.6"/></symbol>
+<symbol id="i-cc" viewBox="0 0 24 24"><rect x="3" y="5.500" width="18" height="13" rx="2.500"/><path d="M10.500 10.500a2 2 0 1 0 0 3M17 10.500a2 2 0 1 0 0 3"/></symbol>
+<symbol id="i-invite" viewBox="0 0 24 24"><circle cx="9.500" cy="8" r="3.500"/><path d="M3 20c.4-4 3-6 6.500-6s6.100 2 6.500 6M18.500 7v6M15.500 10h6"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+</defs></svg>
 <canvas id="city" aria-hidden="true"></canvas><div id="vignette" aria-hidden="true"></div>
 
 <main id="door">
-  <canvas id="lineup" width="1500" height="460" aria-hidden="true"></canvas>
+  <canvas id="lineup" width="1500" height="460" aria-hidden="true"></canvas><p id="heckle" aria-hidden="true"></p>
   <form id="join" autocomplete="on">
-    <h1>Mafia</h1><p class="lede">Webcams on. Lies on. The table can see your face.</p>
-    <label>Name<input id="name" name="name" autocomplete="nickname" maxlength="16" minlength="2" required placeholder="What they'll call you"></label>
-    <label>Email<input id="email" name="email" type="email" autocomplete="email" required placeholder="Only the host's PC stores this"></label>
-    <label>Table code<input id="code" name="code" maxlength="5" autocomplete="off" spellcheck="false" placeholder="Blank opens a new table"></label>
-    <label class="check"><input type="checkbox" id="usecam" checked><span>Play on camera. The host's PC analyses my face for my player profile and expression. When my face reacts, a still of my video can appear in the table chat. I can turn stills off and delete the profile any time.</span></label>
+    <h1 aria-label="Mafia"><span aria-hidden="true">M</span><span aria-hidden="true">a</span><span aria-hidden="true">f</span><span aria-hidden="true">i</span><span aria-hidden="true">a</span></h1>
+    <p class="lede" id="lede">Webcams on. Lies on. The table can see your face.</p>
+    <div id="mecard" hidden><canvas id="mepic" width="400" height="300"></canvas><div><b id="mename"></b><span id="merank"></span><i class="xp"><i id="mexp"></i></i></div><button type="button" id="meedit">Edit</button></div>
+    <div id="signin">
+      <label>Name<input id="name" name="name" autocomplete="nickname" maxlength="16" minlength="2" placeholder="What they'll call you"></label>
+      <div class="two"><label>Email or phone<input id="contact" name="username" autocomplete="username" placeholder="Optional, saves your score"></label>
+      <label id="pinrow" hidden>PIN<input id="pin" name="password" type="password" inputmode="numeric" maxlength="8" autocomplete="current-password" placeholder="4 to 8 digits"></label></div>
+      <p class="fine" id="pinhelp" hidden>New here? The PIN you type becomes yours. This device then stays signed in.</p>
+    </div>
+    <div class="two"><label>I'll be speaking<select id="lang" required></select></label>
+    <label id="coderow">Table code<input id="code" name="code" maxlength="5" autocomplete="off" spellcheck="false" placeholder="Blank opens a new one"></label></div>
+    <label class="check"><input type="checkbox" id="usecam" checked><span>Play on camera. The host's PC reads my expression, and a still can appear in the table chat when my face reacts.</span></label>
+    <label class="check"><input type="checkbox" id="usemic" checked><span>Talk with my microphone. The host's PC turns speech into captions and keeps no recordings.</span></label>
     <button class="primary" id="go">Take a seat</button><p class="err" id="err" role="alert"></p>
     <p id="app" hidden><button type="button" id="openapp">Open in the Mafia app</button> <a href="Mafia.apk" download>Get the Android app</a></p>
+    <button type="button" class="link" id="howdoor">How to play</button>
   </form>
 </main>
 
 <header id="bar">
-  <button id="codebtn" class="ghost" title="Copy invite link"></button>
+  <button id="codebtn" class="ghost" title="Invite friends"></button>
   <div id="clock"><b id="phase"></b><span id="time" role="timer"></span><i id="fuse"><i></i></i></div>
-  <div class="tools"><button class="ghost" id="rolebtn" hidden></button><button class="ghost" id="voicebtn"></button><button class="ghost" id="soundbtn"></button><button class="ghost" id="camera">Camera</button></div>
+  <div class="tools"><button class="ghost" id="rolebtn" hidden></button><button class="ghost" id="newbtn">New game</button><button class="ghost" id="howbtn">How to play</button><button class="ghost" id="mebtn">Profile</button></div>
 </header>
 
 <section id="table" aria-label="Players"></section>
 <div id="stand" aria-hidden="true"></div>
+<div id="subs" aria-live="off"></div>
 
 <aside id="setup"><h2>Set the table</h2>
-  <p class="share">Invite with code <button id="bigcode" title="Copy invite link"></button></p>
+  <button id="invite" class="invite"><svg class="i" aria-hidden="true"><use href="#i-invite"/></svg><span>Invite friends<small>Table <b id="bigcode"></b></small></span></button>
   <div id="hostopts">
-    <label class="row">Seats <output id="seatsv"></output><input type="range" id="seats" min="3" max="20"></label>
-    <label class="row tog"><span>Fill empty seats with AI players</span><input type="checkbox" id="fill"></label>
+    <div class="row"><span>AI at this table</span><div class="pick" id="useai"><button type="button" data-v="1">On</button><button type="button" data-v="0">No AI at all</button></div></div>
+    <p class="fine" id="noainote">Only people. No AI players, Juror, face reading or captions.</p>
+    <label class="row">Most players at the table <output id="seatsv"></output><input type="range" id="seats" min="3" max="20"></label>
+    <div class="row"><span>Empty seats</span><div class="pick" id="fill"><button type="button" data-v="1">Fill with AI</button><button type="button" data-v="0">Leave empty</button></div></div>
+    <div class="row" id="levelrow"><span>AI skill</span><div class="pick" id="level"><button type="button" data-v="1">Easy</button><button type="button" data-v="2">Normal</button><button type="button" data-v="3">Hard</button></div></div>
+    <p class="fine" id="levelnote"></p>
+    <div class="row"><span>Cameras</span><div class="pick" id="fair"><button type="button" data-v="0">Asked for</button><button type="button" data-v="1">Required</button></div></div>
     <label class="row">Pace<select id="pace"><option value="0.6">Fast</option><option value="1">Normal</option><option value="1.6">Relaxed</option></select></label>
-    <label class="row">Camera triggers<select id="watch"><option value="0">Off</option><option value="1">Rare</option><option value="2">Normal</option><option value="3">Often</option></select></label>
-    <label class="row tog"><span>Neural Juror at the table</span><input type="checkbox" id="juroropt"></label>
+    <label class="row" id="watchrow">Camera stills<select id="watch"><option value="0">Off</option><option value="1">Rare</option><option value="2">Normal</option><option value="3">Often</option></select></label>
+    <div class="row tog" id="jurorrow"><label><input type="checkbox" id="juroropt"><span>The Juror</span></label><button type="button" class="link" id="whojuror">Who is that?</button></div>
   </div>
-  <p id="deck"></p><button class="primary" id="start">Deal the cards</button><p id="waiting">Waiting for the host to deal.</p></aside>
+  <div id="cams"><p></p><button type="button" id="camask"></button></div><p id="deck"></p><button class="primary" id="start">Deal the cards</button><p id="waiting">Waiting for the host to deal.</p></aside>
 
 <aside id="talk" data-tab="table"><div id="tabs" role="tablist"><button role="tab" data-tab="table" aria-selected="true">Table</button><button role="tab" data-tab="juror" aria-selected="false">The Juror <b id="jleft"></b></button></div>
   <ol id="log" aria-live="polite"></ol>
-  <section id="juror" aria-label="The Neural Juror"><div class="jhead"><canvas id="jeye" width="160" height="160" aria-hidden="true"></canvas><div><h3>The Juror</h3><p>It holds one vote at every trial. Anything you type here stays between you two.</p></div></div>
-    <ul id="jweak" aria-label="Known weaknesses"></ul><ol id="jboard" aria-label="Doubt scores"></ol><ol id="jthread" aria-live="polite"></ol></section>
-  <form id="say"><input id="msg" maxlength="240" placeholder="Say something" aria-label="Message" autocomplete="off"><button type="button" id="ptt" title="Hold to talk, or hold Space">Hold to talk</button></form></aside>
+  <section id="juror" aria-label="The Juror"><div class="jhead"><canvas id="jeye" width="160" height="160" aria-hidden="true"></canvas><div><h3>The Juror</h3><p>An AI judge with one vote at every trial. Question it out loud, or whisper to sway it.</p><button type="button" class="link" id="jhow">How it works</button></div></div>
+    <h4>Ask it in front of everyone</h4><div id="jask"></div>
+    <h4>Its doubts <small>tap a name for their file</small></h4><ol id="jboard" aria-label="Doubt scores"></ol>
+    <h4>Weak spots</h4><ul id="jweak" aria-label="Known weaknesses"></ul>
+    <h4>Your whispers <small>only the two of you see these</small></h4><ol id="jthread" aria-live="polite"></ol></section>
+  <form id="say"><input id="msg" maxlength="240" placeholder="Say something" aria-label="Message" autocomplete="off"><button type="submit" id="sendbtn">Send</button></form></aside>
 
-<footer id="act"><p id="hint"></p><div id="btns"></div></footer>
+<footer id="act"><button id="orb" hidden title="The Juror is watching. Tap to question it."><canvas width="160" height="160" aria-hidden="true"></canvas></button><p id="hint"></p><div id="btns"></div></footer>
+<nav id="dock" aria-label="Call controls">
+  <button id="micbtn"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><span>Mute</span><i class="lv"></i></button>
+  <button id="cambtn"><svg class="i" aria-hidden="true"><use href="#i-cam"/></svg><span>Camera</span></button>
+  <button id="camera"><svg class="i" aria-hidden="true"><use href="#i-look"/></svg><span>Look</span></button>
+  <button id="reactbtn" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-react"/></svg><span>React</span></button>
+  <button id="ccbtn"><svg class="i" aria-hidden="true"><use href="#i-cc"/></svg><span>Captions</span></button>
+  <button id="sharebtn"><svg class="i" aria-hidden="true"><use href="#i-invite"/></svg><span>Invite</span></button>
+  <button id="soundbtn"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg><span>Sound</span></button>
+  <div id="reacts" hidden></div>
+</nav>
+<div id="aim" hidden></div>
+<div id="fairbar" hidden><p></p><button class="primary" id="fairon">Turn on my camera</button><button id="fairno">Not now</button></div>
 <div id="title" aria-live="assertive"><span></span></div>
 
 <section id="dossier" hidden aria-label="Face report"><button class="x" id="dx" aria-label="Close report">Close</button><h3>Face report</h3>
   <div class="pics"><img id="dphoto" alt=""><canvas id="dscan" width="400" height="300"></canvas></div>
   <h4 id="dname"></h4><p id="dread"></p><div id="dau"></div><div class="gauge"><span>Tension</span><i><i id="dten"></i></i></div></section>
+
+<section id="case" hidden aria-label="Behaviour file"><button class="x" id="casex">Close</button><h3>Behaviour file</h3><h4 id="casename"></h4><div id="casebody"></div></section>
 
 <dialog id="rolecard"><div class="flip"><div class="back"></div><div class="front"><div id="remblem"></div><h2 id="rname"></h2><p id="rtext"></p><p id="rmates"></p></div></div><button class="primary" id="rok">Got it</button></dialog>
 
@@ -62,10 +109,52 @@
   <label class="check"><input type="checkbox" id="hat"><span>Wear the fedora</span></label>
   <label class="check"><input type="checkbox" id="sharephoto"><span>Post a still in the chat when my face reacts</span></label>
   <p class="note">Porcelain and Gold hide your real face from other players. Stills match what the table already sees, with your background and mask applied. Heat measures visible tension against your own calm baseline. It is a game mechanic and cannot detect lies.</p>
-  <p id="facestat"></p><div class="rowbtns"><button id="camtoggle"></button><button id="forget" class="danger">Delete my face profile</button><button class="primary" id="camok">Done</button></div></dialog>
+  <p id="facestat"></p><div class="rowbtns"><button id="camtoggle"></button><button class="primary" id="camok">Done</button></div></dialog>
 
-<section id="over" hidden><h2 id="owin"></h2><p id="osub"></p><canvas id="card" width="1080" height="1350"></canvas>
-  <div class="rowbtns"><button class="primary" id="again">Play again</button><button id="save">Save result card</button><button id="hideover">See the table</button></div></section>
-<div id="fx" aria-hidden="true"></div><div id="toast" role="status"></div>
+<dialog id="soundpanel" class="panel"><h2>Sound and voice</h2>
+  <label class="row">I'm speaking<select id="lang2"></select></label>
+  <label class="row" id="microw">Microphone<select id="micpick"></select></label><i class="meter"><i id="miclv"></i></i>
+  <div class="row"><span>Microphone is</span><div class="pick" id="micmode"><button type="button" data-v="0">Always on</button><button type="button" data-v="1">Hold to talk</button></div></div>
+  <label class="row tog"><span>Music</span><input type="checkbox" id="music"></label>
+  <label class="row tog"><span>Sound effects</span><input type="checkbox" id="effects"></label>
+  <label class="row tog"><span>AI players speak out loud</span><input type="checkbox" id="voices"></label>
+  <p class="fine" id="links"></p><p class="fine">Wear headphones if others hear an echo. Holding Space talks while you're muted.</p>
+  <div class="rowbtns"><button id="savelog">Save transcript</button><button class="primary" data-close>Done</button></div></dialog>
+
+<dialog id="newpanel" class="panel"><h2>New game</h2><p id="newnote"></p><div class="choices"><button id="nagain" class="primary">Deal again, same table</button><button id="nsetup">Change the setup first</button><button id="nleave">Leave and open another table</button></div><div class="rowbtns"><button data-close>Keep playing</button></div></dialog>
+
+<dialog id="sharepanel" class="panel"><h2>Invite friends</h2><div class="shareflex"><div id="qr" role="img" aria-label="QR code for the invite link"></div><div><p>Scan this, or send the link. They only need a browser.</p><p class="code" id="sharecode"></p></div></div>
+  <div class="linkrow"><input id="sharelink" readonly aria-label="Invite link"><button class="primary" id="copylink">Copy</button></div><p class="warn" id="sharewarn" hidden></p>
+  <div id="sharevia"></div><div class="rowbtns"><button data-close>Close</button></div></dialog>
+
+<dialog id="profile" class="panel wide"><div class="phead"><canvas id="ppic" width="400" height="300"></canvas><div><h2 id="pname"></h2><p id="prank"></p><i class="xp"><i id="pxp"></i></i><p class="fine" id="pnext"></p></div></div>
+  <div id="pstats"></div>
+  <form id="pform"><h3>Edit profile</h3>
+    <div class="two"><label>Name<input id="pn" maxlength="16"></label><label>I'm speaking<select id="pl"></select></label></div>
+    <p class="cap">Your character, when the camera is off</p><div id="plooks"></div><p class="cap">Your colour</p><div id="pcolors"></div>
+    <div id="pacct"><div class="two"><label>Email or phone<input id="pc" autocomplete="username"></label><label>New PIN<input id="pnew" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" placeholder="Leave blank to keep it"></label></div>
+    <label id="pcur" hidden>Current PIN, to confirm<input id="pp" type="password" inputmode="numeric" maxlength="8" autocomplete="current-password"></label></div>
+    <p class="err" id="perr" role="alert"></p><div class="rowbtns"><button class="primary" id="psave">Save</button><button type="button" data-close>Close</button></div></form>
+  <div class="rowbtns" id="pdanger"><button type="button" id="signout">Sign out</button><button type="button" id="forget" class="danger">Delete saved face</button><button type="button" id="erase" class="danger">Delete profile and scores</button></div></dialog>
+
+<dialog id="guide" class="panel wide"><h2>How to play</h2><div id="guidebody">
+  <section><h3>The story</h3><p>A few of you are mafia. Everyone else is town. Nobody knows who is who, except the mafia, who know each other.</p>
+  <ol class="steps"><li><b>Night</b> The mafia picks someone to remove. The doctor protects a player, and the detective checks one. Microphones close, but the mafia can still hear each other.</li>
+  <li><b>Discussion</b> Everyone talks. Accuse, defend, lie. Tap React to throw a tomato or point a finger.</li>
+  <li><b>Nominations</b> Tap the player you suspect. The most picked goes on trial.</li>
+  <li><b>Trial</b> The accused speaks alone, then everyone votes guilty or innocent.</li></ol>
+  <p>Once you are out, your microphone is off until the next game. You can still watch, listen, and type to the others who are out.</p>
+  <p>Town wins when every mafia is out. The mafia wins when they are as many as the town.</p></section>
+  <section class="gj" id="gjuror"><div class="jhead"><canvas id="geye" width="160" height="160" aria-hidden="true"></canvas><div><h3>Who is the Juror?</h3><p>The glowing eye is an AI judge. It is nobody's teammate, and it does not know the roles. It only sees what the table sees.</p></div></div>
+  <ul><li><b>It keeps a file on everyone.</b> Who they accuse, how they vote, what makes them tense. Tap any name on its list to read the file. You never have to remember who voted for whom.</li>
+  <li><b>It questions the accused.</b> At a trial the file goes on the table and the Juror asks one hard question. A good answer lowers its doubt.</li>
+  <li><b>It votes.</b> It holds one vote at each trial, and can never convict someone by itself.</li>
+  <li><b>It can be fooled.</b> Whisper to it three times a day. It has three weak spots, like flattery or made-up statistics, and one thing it hates. It never repeats a whisper, so remember that others are whispering too.</li></ul></section>
+  <section><h3>Faces</h3><p>The bar under each player shows visible tension compared with their own calm face. It is part of the game and cannot detect lies.</p></section></div>
+  <div class="rowbtns"><button class="primary" data-close>Got it</button></div></dialog>
+
+<section id="over" hidden><h2 id="owin"></h2><p id="osub"></p><div id="ocols"><canvas id="card" width="1080" height="1350"></canvas><div id="gain"><div id="gtotal"></div><ul id="gitems"></ul><i class="xp"><i id="gxp"></i></i><p id="grank"></p><ol id="gtable"></ol></div></div>
+  <div class="rowbtns"><button class="primary" id="again">Play again</button><button id="resetup">Change the setup</button><button id="save">Save result card</button><button id="overshare">Invite more friends</button><button id="hideover">See the table</button></div></section>
+<div id="sweep" aria-hidden="true"></div><div id="fx" aria-hidden="true"></div><div id="toast" role="status"></div>
 <script>addEventListener('error',e=>{if(/WebGL/i.test(e.message||''))document.getElementById('err').textContent='This browser has 3D graphics (WebGL) turned off. Enable hardware acceleration and reload.'})</script>
 <script type="module" src="js/main.js"></script></body></html>

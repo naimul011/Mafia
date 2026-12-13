@@ -29,13 +29,10 @@ for p in ("CAMERA", "RECORD_AUDIO"): adb("shell", "pm", "grant", "party.mafia.ta
 START = "am start -W -n party.mafia.table/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Join my Mafia table: http://localhost:7777/'"
 started = adb("shell", START).decode()
 time.sleep(8); shot("1-link"); tap("Join the table")
-time.sleep(20); shot("2-door"); tap(r"What they.ll call you|^name$|\bname\b"); adb("shell", "input", "text", "Robin"); adb("shell", "input", "keyevent", "61"); time.sleep(1)
+time.sleep(20); shot("2-door"); tap(r"What they.ll call you|^name$|\bname\b"); adb("shell", "input", "text", "Robin"); time.sleep(2)
 
-for _ in range(4):
-    for part in ("robin", "@", "example", ".com"): adb("shell", "input", "text", part); time.sleep(2)
-    if any(n["text"] == "robin@example.com" for n in nodes()): break
-    for _ in range(40): adb("shell", "input", "keyevent", "67")
-adb("shell", "input", "keyevent", "111"); time.sleep(2); tap("Take a seat")
+adb("shell", "input", "keyevent", "111"); time.sleep(2); tap("Choose a language"); time.sleep(3); tap(r"^\W*English"); time.sleep(3)
+tap("Take a seat")
 time.sleep(25); shot("3-camera"); 
 for _ in range(6):
     tap("^\\s*Done"); time.sleep(8)
